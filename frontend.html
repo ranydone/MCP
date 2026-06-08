@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>NewsAPI MCP + Gemini</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0b0f1a;--sur:#111827;--bor:#1f2d45;
+  --ac:#22d3ee;--ac2:#a78bfa;--ac3:#4ade80;
+  --tx:#e2e8f0;--mu:#64748b;
+  --ok:#4ade80;--er:#f87171;--wa:#fbbf24;
+  --mono:'Space Mono',monospace;--sans:'Syne',sans-serif;
+}
+body{background:var(--bg);color:var(--tx);font-family:var(--sans);
+  height:100vh;display:grid;grid-template-rows:56px 44px 1fr auto auto}
+
+/* Header */
+header{background:var(--sur);border-bottom:1px solid var(--bor);
+  display:flex;align-items:center;padding:0 24px;gap:14px}
+.logo{width:32px;height:32px;background:var(--ac);border-radius:6px;
+  display:grid;place-items:center;font-family:var(--mono);font-weight:700;font-size:14px;color:#0b0f1a}
+.lt{font-size:15px;font-weight:800;letter-spacing:.05em;color:#fff}
+.ls{font-size:10px;font-family:var(--mono);color:var(--ac);letter-spacing:.15em}
+.hr{margin-left:auto;display:flex;align-items:center;gap:10px}
+.dot{width:8px;height:8px;border-radius:50%}
+.g{background:var(--ok);box-shadow:0 0 6px var(--ok)}
+.r{background:var(--er);box-shadow:0 0 6px var(--er)}
+.a{background:var(--wa);box-shadow:0 0 6px var(--wa)}
+#stxt{font-size:11px;font-family:var(--mono);color:var(--mu)}
+
+/* Tab bar */
+nav{background:var(--sur);border-bottom:1px solid var(--bor);display:flex;padding:0 24px}
+.tab{background:none;border:none;border-bottom:2px solid transparent;
+  color:var(--mu);padding:10px 18px;font-size:11px;font-weight:700;
+  letter-spacing:.1em;cursor:pointer;font-family:var(--mono);text-transform:uppercase;transition:all .2s}
+.tab.on{border-bottom-color:var(--ac);color:var(--ac)}
+
+/* Panels */
+.panel{display:none;flex-direction:column;overflow:hidden}
+.panel.on{display:flex}
+
+/* ── CHAT panel ── */
+#chat-panel{grid-row:3}
+#chat{flex:1;overflow-y:auto;padding:20px 24px;display:flex;flex-direction:column;gap:14px}
+.msg{max-width:80%;display:flex;flex-direction:column;gap:5px}
+.msg.u{align-self:flex-end;align-items:flex-end}
+.msg.b{align-self:flex-start}
+.bubble{padding:12px 16px;border-radius:12px;font-size:13px;line-height:1.65}
+.u .bubble{background:var(--ac);color:#0b0f1a;border-radius:12px 12px 2px 12px;font-weight:600}
+.b .bubble{background:var(--sur);border:1px solid var(--bor);border-radius:12px 12px 12px 2px}
+.bubble.er{background:#1a0808;border-color:#7f1d1d;color:var(--er)}
+.tpill{font-size:9px;font-family:var(--mono);padding:2px 7px;border-radius:3px;
+  background:#0a2030;border:1px solid var(--ac);color:var(--ac);margin-right:4px}
+.gpill{font-size:9px;font-family:var(--mono);padding:2px 7px;border-radius:3px;
+  background:#1a0a30;border:1px solid var(--ac2);color:var(--ac2);margin-right:4px}
+.raw-btn{font-size:10px;font-family:var(--mono);color:var(--mu);
+  background:none;border:none;cursor:pointer;padding:0;margin-top:2px}
+.raw-btn:hover{color:var(--ac)}
+.raw-pre{font-size:10px;font-family:var(--mono);color:#64748b;
+  background:#050810;border:1px solid var(--bor);border-radius:6px;
+  padding:10px;max-height:180px;overflow:auto;white-space:pre-wrap;display:none;margin-top:4px}
+.typing .bubble{display:flex;align-items:center;gap:5px}
+.da{width:6px;height:6px;border-radius:50%;background:var(--mu);animation:bop .9s infinite}
+.da:nth-child(2){animation-delay:.15s}.da:nth-child(3){animation-delay:.3s}
+@keyframes bop{0%,80%,100%{transform:translateY(0)}40%{transform:translateY(-6px)}}
+
+/* article cards inside bubble */
+.art{background:#0a1628;border:1px solid var(--bor);border-radius:8px;padding:10px 13px;margin-top:8px}
+.art-src{font-size:9px;font-family:var(--mono);color:var(--ac2);letter-spacing:.1em;margin-bottom:3px}
+.art-title{font-size:12px;font-weight:600;color:var(--tx);margin-bottom:3px;line-height:1.4}
+.art-desc{font-size:11px;color:var(--mu);line-height:1.4;margin-bottom:5px}
+.art-foot{display:flex;justify-content:space-between;font-size:10px;font-family:var(--mono);color:var(--mu)}
+.art-link{color:var(--ac);text-decoration:none}.art-link:hover{text-decoration:underline}
+
+/* ── DIRECT TOOL panel ── */
+#tool-panel{grid-row:3;padding:20px 24px;overflow-y:auto}
+.tool-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-bottom:20px}
+.tool-card{background:var(--sur);border:1px solid var(--bor);border-radius:10px;
+  padding:14px 16px;cursor:pointer;transition:all .2s}
+.tool-card:hover,.tool-card.sel{border-color:var(--ac);background:#0a2030}
+.tc-name{font-size:12px;font-family:var(--mono);font-weight:700;color:var(--ac);margin-bottom:4px}
+.tc-desc{font-size:11px;color:var(--mu);line-height:1.4}
+.args-area{background:var(--sur);border:1px solid var(--bor);border-radius:10px;padding:16px;margin-bottom:14px}
+.args-label{font-size:9px;font-family:var(--mono);color:var(--mu);letter-spacing:.15em;margin-bottom:8px}
+.arg-row{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.arg-row label{font-size:11px;font-family:var(--mono);color:var(--tx);min-width:110px}
+.arg-row input,.arg-row select{flex:1;background:var(--bg);border:1px solid var(--bor);
+  border-radius:5px;color:var(--tx);font-family:var(--mono);font-size:11px;padding:5px 8px}
+.arg-row input:focus,.arg-row select:focus{outline:none;border-color:var(--ac)}
+.run-btn{background:var(--ac);border:none;border-radius:7px;color:#0b0f1a;
+  font-family:var(--mono);font-size:12px;font-weight:700;padding:9px 22px;cursor:pointer}
+.run-btn:hover{opacity:.85}
+.result-box{background:#050810;border:1px solid var(--bor);border-radius:10px;
+  padding:16px;font-family:var(--mono);font-size:11px;color:#94a3b8;
+  white-space:pre-wrap;max-height:400px;overflow:auto;margin-top:14px;display:none}
+
+/* ── Quick prompts + input ── */
+#qp{padding:8px 24px;display:flex;gap:6px;flex-wrap:wrap}
+.qb{background:var(--sur);border:1px solid var(--bor);border-radius:5px;
+  color:var(--mu);font-size:10px;font-family:var(--mono);padding:4px 10px;cursor:pointer;transition:all .2s}
+.qb:hover{border-color:var(--ac2);color:var(--ac2)}
+footer{padding:10px 24px 16px;display:flex;gap:10px;align-items:flex-end;background:var(--bg)}
+#inp{flex:1;background:var(--sur);border:1px solid var(--bor);border-radius:10px;
+  color:var(--tx);font-family:var(--sans);font-size:13px;padding:10px 16px;
+  resize:none;min-height:48px;max-height:100px;transition:border-color .2s}
+#inp:focus{outline:none;border-color:var(--ac)}
+#sbtn{background:var(--ac);border:none;border-radius:10px;color:#0b0f1a;
+  font-family:var(--mono);font-size:12px;font-weight:700;padding:12px 18px;cursor:pointer}
+#sbtn:hover{opacity:.85}
+#sbtn:disabled{opacity:.35;cursor:not-allowed}
+
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--bor);border-radius:4px}
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header>
+  <div class="logo">N</div>
+  <div><div class="lt">NEWSAPI MCP</div><div class="ls">Gemini Intelligence</div></div>
+  <div class="hr">
+    <div class="dot a" id="sdot"></div>
+    <span id="stxt">Connecting…</span>
+  </div>
+</header>
+
+<!-- Tabs -->
+<nav>
+  <button class="tab on" onclick="switchTab('chat')">💬 AI Chat (Gemini)</button>
+  <button class="tab"    onclick="switchTab('tool')">⚙ Direct Tools</button>
+</nav>
+
+<!-- ── CHAT PANEL ── -->
+<div class="panel on" id="chat-panel">
+  <div id="chat">
+    <div class="msg b">
+      <div class="bubble">
+        👋 <strong>Hi Ranjit!</strong> I'm your NewsAPI assistant powered by <strong>Gemini 2.5 Flash</strong>.<br><br>
+        Ask me anything in plain English — I'll automatically pick the right tool, fetch live news, and summarise it for you.<br><br>
+        <span style="color:var(--mu);font-size:12px">e.g. "What's happening with ServiceNow this week?" or "Top tech news in Netherlands"</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── DIRECT TOOL PANEL ── -->
+<div class="panel" id="tool-panel">
+  <div class="args-label">SELECT TOOL</div>
+  <div class="tool-grid">
+    <div class="tool-card sel" onclick="selectTool('search_news',this)">
+      <div class="tc-name">search_news</div>
+      <div class="tc-desc">Full-text search across 150k+ sources</div>
+    </div>
+    <div class="tool-card" onclick="selectTool('get_top_headlines',this)">
+      <div class="tc-name">get_top_headlines</div>
+      <div class="tc-desc">Live breaking headlines by country/category</div>
+    </div>
+    <div class="tool-card" onclick="selectTool('get_sources',this)">
+      <div class="tc-name">get_sources</div>
+      <div class="tc-desc">List available news publishers</div>
+    </div>
+    <div class="tool-card" onclick="selectTool('get_tech_briefing',this)">
+      <div class="tc-name">get_tech_briefing</div>
+      <div class="tc-desc">Preset topic briefings (ServiceNow, AI, Azure…)</div>
+    </div>
+  </div>
+  <div class="args-area">
+    <div class="args-label">TOOL ARGUMENTS</div>
+    <div id="args-fields"></div>
+    <button class="run-btn" onclick="runDirectTool()">▶ Run Tool</button>
+  </div>
+  <pre class="result-box" id="result-box"></pre>
+</div>
+
+<!-- Quick prompts (chat only) -->
+<div id="qp">
+  <button class="qb" onclick="q('What is the latest ServiceNow and MCP news this week?')">ServiceNow news</button>
+  <button class="qb" onclick="q('Top technology headlines in Netherlands today')">NL tech headlines</button>
+  <button class="qb" onclick="q('Summarise the latest Heineken or beer market news')">Heineken</button>
+  <button class="qb" onclick="q('What are the biggest enterprise AI and LLM stories this week?')">AI / LLM</button>
+  <button class="qb" onclick="q('Give me an Azure cloud infrastructure briefing')">Azure</button>
+  <button class="qb" onclick="q('What ITSM and IT service management news is trending?')">ITSM</button>
+</div>
+
+<!-- Input -->
+<footer>
+  <textarea id="inp" placeholder="Ask anything… (Enter to send)"></textarea>
+  <button id="sbtn" onclick="sendChat()">Send ▶</button>
+</footer>
+
+<script>
+const BRIDGE  = 'http://localhost:8000';
+let   waiting = false;
+let   history = [];          // multi-turn chat memory
+let   curTool = 'search_news';
+let   curTab  = 'chat';
+
+// ── Status ────────────────────────────────────────────────────────────────────
+async function checkBridge() {
+  try {
+    const r = await fetch(`${BRIDGE}/`,{signal:AbortSignal.timeout(3000)});
+    const d = await r.json();
+    if (d.gemini === 'connected') {
+      setSt('g','Gemini ready');
+    } else {
+      setSt('a','Bridge online — add Gemini key to client.py');
+    }
+  } catch { setSt('r','Bridge offline — run: python client.py'); }
+}
+function setSt(c,t){
+  document.getElementById('sdot').className='dot '+c;
+  const el=document.getElementById('stxt');
+  el.textContent=t;
+  el.style.color=c==='g'?'var(--ok)':c==='r'?'var(--er)':'var(--wa)';
+}
+
+// ── Tab switching ─────────────────────────────────────────────────────────────
+function switchTab(tab) {
+  curTab = tab;
+  document.querySelectorAll('.tab').forEach((b,i)=>b.classList.toggle('on',i===(tab==='chat'?0:1)));
+  document.getElementById('chat-panel').classList.toggle('on', tab==='chat');
+  document.getElementById('tool-panel').classList.toggle('on', tab==='tool');
+  document.getElementById('qp').style.display    = tab==='chat' ? 'flex'  : 'none';
+  document.querySelector('footer').style.display = tab==='chat' ? 'flex'  : 'none';
+}
+
+// ── CHAT ─────────────────────────────────────────────────────────────────────
+function q(text){ document.getElementById('inp').value=text; sendChat(); }
+
+async function sendChat() {
+  const el  = document.getElementById('inp');
+  const txt = el.value.trim();
+  if (!txt || waiting) return;
+  el.value=''; el.style.height='auto';
+  waiting=true; document.getElementById('sbtn').disabled=true;
+  setSt('a','Thinking…');
+
+  addMsg('u', txt);
+  const typ = addTyping();
+
+  try {
+    const res  = await fetch(`${BRIDGE}/chat`,{
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({message:txt, history})
+    });
+    const data = await res.json();
+    typ.remove();
+
+    if (!res.ok || data.error) {
+      addBotErr(data.error || 'Error');
+    } else {
+      // Append to history for multi-turn
+      history.push({role:'user',    content: txt});
+      history.push({role:'model',   content: data.answer});
+      if (history.length > 20) history = history.slice(-20);
+
+      renderChatAnswer(data);
+    }
+    checkBridge();
+  } catch(e) {
+    typ.remove();
+    addBotErr('Cannot reach bridge at '+BRIDGE+'\n\nRun: python client.py');
+    setSt('r','Bridge offline');
+  }
+  waiting=false; document.getElementById('sbtn').disabled=false;
+}
+
+function renderChatAnswer(data) {
+  const chat = document.getElementById('chat');
+  const wrap = document.createElement('div');
+  wrap.className = 'msg b';
+
+  // Gemini pill
+  const prow = document.createElement('div');
+  prow.style.cssText='display:flex;flex-wrap:wrap;gap:4px;margin-bottom:4px';
+  const gp = document.createElement('span'); gp.className='gpill';
+  gp.textContent='✦ gemini-2.5-flash'; prow.appendChild(gp);
+  if (data.tools_called) data.tools_called.forEach(t=>{
+    const tp=document.createElement('span'); tp.className='tpill';
+    tp.textContent='⚙ '+t.tool; prow.appendChild(tp);
+  });
+  wrap.appendChild(prow);
+
+  // Answer bubble — parse markdown-style **bold** and newlines
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  let html = esc(data.answer)
+    .replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>')
+    .replace(/\n/g,'<br>');
+  bubble.innerHTML = html;
+  wrap.appendChild(bubble);
+
+  // Inline article cards if raw results contain articles
+  if (data.raw_results && data.raw_results.length) {
+    const articles = data.raw_results.flatMap(r=>{
+      try { const d=typeof r.result==='string'?JSON.parse(r.result):r.result;
+            return d.articles||[]; } catch{return[];}
+    }).slice(0,5);
+    if (articles.length) {
+      articles.forEach(a=>{
+        const d=document.createElement('div'); d.className='art';
+        d.innerHTML=`<div class="art-src">${esc(a.source)}</div>
+          <div class="art-title">${esc(a.title)}</div>
+          ${a.description?`<div class="art-desc">${esc(a.description.slice(0,130))}…</div>`:''}
+          <div class="art-foot"><span>${fmtDate(a.published_at)}</span>
+          <a class="art-link" href="${a.url}" target="_blank">Read ↗</a></div>`;
+        bubble.appendChild(d);
+      });
+    }
+  }
+
+  // Raw JSON toggle
+  if (data.raw_results && data.raw_results.length) {
+    const btn=document.createElement('button'); btn.className='raw-btn';
+    btn.textContent='{ } view raw tool output';
+    const pre=document.createElement('pre'); pre.className='raw-pre';
+    pre.textContent=JSON.stringify(data.raw_results,null,2);
+    btn.onclick=()=>{const o=pre.style.display==='block';
+      pre.style.display=o?'none':'block';
+      btn.textContent=o?'{ } view raw tool output':'{ } hide raw output';};
+    wrap.appendChild(btn); wrap.appendChild(pre);
+  }
+
+  chat.appendChild(wrap);
+  chat.scrollTop=chat.scrollHeight;
+}
+
+function addMsg(role,text){
+  const c=document.getElementById('chat');
+  const d=document.createElement('div'); d.className=`msg ${role}`;
+  d.innerHTML=`<div class="bubble">${esc(text)}</div>`;
+  c.appendChild(d); c.scrollTop=c.scrollHeight;
+}
+function addTyping(){
+  const c=document.getElementById('chat');
+  const d=document.createElement('div'); d.className='msg b typing';
+  d.innerHTML='<div class="bubble"><span class="da"></span><span class="da"></span><span class="da"></span></div>';
+  c.appendChild(d); c.scrollTop=c.scrollHeight; return d;
+}
+function addBotErr(msg){
+  const c=document.getElementById('chat');
+  const d=document.createElement('div'); d.className='msg b';
+  d.innerHTML=`<div class="bubble er">${esc(msg)}</div>`;
+  c.appendChild(d); c.scrollTop=c.scrollHeight;
+}
+
+// ── DIRECT TOOL ───────────────────────────────────────────────────────────────
+const TOOL_ARGS = {
+  search_news: [
+    {name:'query',    label:'Query *',   type:'text',   ph:'e.g. ServiceNow AND MCP'},
+    {name:'language', label:'Language',  type:'select', opts:['en','de','nl','fr','es']},
+    {name:'sort_by',  label:'Sort by',   type:'select', opts:['publishedAt','popularity','relevancy']},
+    {name:'page_size',label:'Results',   type:'select', opts:['5','10','15','20']},
+  ],
+  get_top_headlines: [
+    {name:'country',  label:'Country',   type:'select', opts:['us','gb','de','nl','in','sg','au']},
+    {name:'category', label:'Category',  type:'select', opts:['general','business','technology','health','science','sports']},
+    {name:'query',    label:'Keyword',   type:'text',   ph:'optional filter'},
+  ],
+  get_sources: [
+    {name:'category', label:'Category',  type:'select', opts:['','technology','business','general','health','science']},
+    {name:'language', label:'Language',  type:'select', opts:['','en','de','nl','fr']},
+    {name:'country',  label:'Country',   type:'select', opts:['','us','gb','de','nl','in']},
+  ],
+  get_tech_briefing: [
+    {name:'topic', label:'Topic *', type:'select',
+      opts:['servicenow','enterprise_architecture','itsm','ai_enterprise','heineken_beverage','cloud_azure']},
+  ],
+};
+
+function selectTool(name, btn) {
+  curTool = name;
+  document.querySelectorAll('.tool-card').forEach(c=>c.classList.remove('sel'));
+  btn.classList.add('sel');
+  renderArgFields();
+  document.getElementById('result-box').style.display='none';
+}
+
+function renderArgFields() {
+  const fields = document.getElementById('args-fields');
+  fields.innerHTML = '';
+  (TOOL_ARGS[curTool]||[]).forEach(arg=>{
+    const row=document.createElement('div'); row.className='arg-row';
+    const lbl=document.createElement('label'); lbl.textContent=arg.label;
+    row.appendChild(lbl);
+    if (arg.type==='select') {
+      const sel=document.createElement('select'); sel.id='arg_'+arg.name;
+      arg.opts.forEach(o=>{const op=document.createElement('option');
+        op.value=o; op.textContent=o||'(all)'; sel.appendChild(op);});
+      row.appendChild(sel);
+    } else {
+      const inp=document.createElement('input'); inp.type='text';
+      inp.id='arg_'+arg.name; inp.placeholder=arg.ph||'';
+      row.appendChild(inp);
+    }
+    fields.appendChild(row);
+  });
+}
+
+async function runDirectTool() {
+  const args={};
+  (TOOL_ARGS[curTool]||[]).forEach(arg=>{
+    const el=document.getElementById('arg_'+arg.name);
+    if(el&&el.value) args[arg.name]=arg.type==='select'&&!isNaN(el.value)?+el.value:el.value;
+  });
+  if(curTool==='search_news'&&!args.query){alert('Query is required');return;}
+
+  const box=document.getElementById('result-box');
+  box.style.display='block'; box.textContent='Fetching…';
+  setSt('a','Fetching…');
+
+  try {
+    const res=await fetch(`${BRIDGE}/tool`,{
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({tool:curTool, args})
+    });
+    const data=await res.json();
+    box.textContent = data.status==='ok'
+      ? JSON.stringify(data.data, null, 2)
+      : 'Error: '+(data.error||'Unknown');
+    setSt('g','Bridge online');
+  } catch {
+    box.textContent='Cannot reach bridge at '+BRIDGE+'\n\nRun: python client.py';
+    setSt('r','Bridge offline');
+  }
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function fmtDate(iso){try{return new Date(iso).toLocaleDateString('en-GB',{day:'numeric',month:'short'})}catch{return''}}
+
+document.getElementById('inp').addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendChat();}
+});
+document.getElementById('inp').addEventListener('input',function(){
+  this.style.height='auto'; this.style.height=Math.min(this.scrollHeight,100)+'px';
+});
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+renderArgFields();
+checkBridge();
+setInterval(checkBridge,15000);
+</script>
+</body>
+</html>
